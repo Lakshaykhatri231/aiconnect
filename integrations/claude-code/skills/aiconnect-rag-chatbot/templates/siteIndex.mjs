@@ -46,12 +46,17 @@ export function tokenize(text) {
 // (policies) or from "-ie" (movies), and an "-es" plural from a word ending in s, x, z, ch, sh or o
 // (classes, boxes, watches, heroes) or in "e" (caches, cases, sizes, shoes). Both readings are kept, so
 // either spelling finds the other. A word ending in "ss" (class, access) is no plural and stays as it is.
+// A four letter word is as often a plural (fees, pets) as a word of its own (this, plus), so it keeps both forms,
+// and a shorter one (bus, gas) stays as it is.
 /** @param {string} word @returns {string[]} */
 function singularForms(word) {
-  if (word.length <= 4 || !word.endsWith('s') || word.endsWith('ss')) {
+  if (word.length < 4 || !word.endsWith('s') || word.endsWith('ss')) {
     return [word];
   }
   const withoutS = word.slice(0, -1);
+  if (word.length === 4) {
+    return [word, withoutS];
+  }
   if (word.endsWith('ies')) {
     return [withoutS, `${word.slice(0, -3)}y`];
   }

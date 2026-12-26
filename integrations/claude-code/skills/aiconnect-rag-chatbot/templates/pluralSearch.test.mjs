@@ -25,8 +25,18 @@ test('an "-ies" plural gives the "-y" singular, and a plural of an "-ie" word ke
     assert.ok(shared(plural, singular), `${plural} and ${singular}`);
   }
   assert.deepEqual(tokenize('Policies'), ['policie', 'policy']);
-  assert.deepEqual(tokenize('ties'), ['ties']);
-  assert.deepEqual(tokenize('dies'), ['dies']);
+});
+
+test('a four letter plural finds its three letter singular, and the other way round', () => {
+  for (const [plural, singular] of [
+    ['fees', 'fee'], ['pets', 'pet'], ['bags', 'bag'], ['jobs', 'job'], ['days', 'day'], ['ties', 'tie'],
+  ]) {
+    assert.deepEqual(foundUrls([['/page', `One ${singular} here.`]], plural), ['/page'], `${plural} finds ${singular}`);
+    assert.deepEqual(foundUrls([['/page', `Many ${plural} here.`]], singular), ['/page'], `${singular} finds ${plural}`);
+  }
+  for (const word of ['bus', 'gas', 'less']) {
+    assert.deepEqual(tokenize(word), [word]);
+  }
 });
 
 test('an "-es" plural gives the singular ending in s, x, z, ch, sh or o', () => {
