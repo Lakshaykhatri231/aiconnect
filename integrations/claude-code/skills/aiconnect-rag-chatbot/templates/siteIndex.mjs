@@ -46,17 +46,12 @@ export function tokenize(text) {
 // (policies) or from "-ie" (movies), and an "-es" plural from a word ending in s, x, z, ch, sh or o
 // (classes, boxes, watches, heroes) or in "e" (caches, cases, sizes, shoes). Both readings are kept, so
 // either spelling finds the other. A word ending in "ss" (class, access) is no plural and stays as it is.
-// A four letter word is as often a plural (fees, pets) as a word of its own (this, plus), so it keeps both forms,
-// and a shorter one (bus, gas) stays as it is.
 /** @param {string} word @returns {string[]} */
 function singularForms(word) {
-  if (word.length < 4 || !word.endsWith('s') || word.endsWith('ss')) {
+  if (word.length <= 4 || !word.endsWith('s') || word.endsWith('ss')) {
     return [word];
   }
   const withoutS = word.slice(0, -1);
-  if (word.length === 4) {
-    return [word, withoutS];
-  }
   if (word.endsWith('ies')) {
     return [withoutS, `${word.slice(0, -3)}y`];
   }
@@ -173,6 +168,25 @@ function score(index, passage, terms) {
   }, 0);
 }
 
+// The passages that hold any of the terms, the best first.
+function ranked(index, terms) {
+  return index.passages
+    .map((passage) => ({ passage, score: score(index, passage, terms) }))
+    .filter((hit) => hit.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .map((hit) => hit.passage);
+}
+
+// The plural of a word of two or three letters (TV, fee), or the singular of such a plural (TVs, fees). The index keeps
+// both as they are written, since many short words ending in "s" are no plural (this, does, the French mais).
+/** @param {string} word @returns {string[]} */
+function otherForm(word) {
+  if (/^[a-z]{2,3}s$/.test(word) && !word.endsWith('ss')) {
+    return [word.slice(0, -1)];
+  }
+  return /^[a-z]{2,3}$/.test(word) ? [`${word}s`] : [];
+}
+
 // The best passages for a query, one per page section, each with its page address.
 /** @param {SiteIndex} index @param {string} query @param {number} [limit] @returns {Passage[]} */
 export function searchIndex(index, query, limit = 5) {
@@ -180,12 +194,11 @@ export function searchIndex(index, query, limit = 5) {
   if (!terms.length) {
     return [];
   }
-  return index.passages
-    .map((passage) => ({ passage, score: score(index, passage, terms) }))
-    .filter((hit) => hit.score > 0)
-    .sort((left, right) => right.score - left.score)
-    .slice(0, limit)
-    .map(({ passage }) => ({ title: passage.title, heading: passage.heading, url: passage.url, text: passage.text }));
+  // Passages that hold only the other form of a short word come last, so they never take the place of one that holds
+  // the words of the query.
+  const found = new Set([...ranked(index, terms), ...ranked(index, terms.flatMap(otherForm))]);
+  return [...found].slice(0, limit)
+    .map((passage) => ({ title: passage.title, heading: passage.heading, url: passage.url, text: passage.text }));
 }
 
 // A whole page of the index, by its address path, for a follow up question about one page. The headings that open

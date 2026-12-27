@@ -25,18 +25,8 @@ test('an "-ies" plural gives the "-y" singular, and a plural of an "-ie" word ke
     assert.ok(shared(plural, singular), `${plural} and ${singular}`);
   }
   assert.deepEqual(tokenize('Policies'), ['policie', 'policy']);
-});
-
-test('a four letter plural finds its three letter singular, and the other way round', () => {
-  for (const [plural, singular] of [
-    ['fees', 'fee'], ['pets', 'pet'], ['bags', 'bag'], ['jobs', 'job'], ['days', 'day'], ['ties', 'tie'],
-  ]) {
-    assert.deepEqual(foundUrls([['/page', `One ${singular} here.`]], plural), ['/page'], `${plural} finds ${singular}`);
-    assert.deepEqual(foundUrls([['/page', `Many ${plural} here.`]], singular), ['/page'], `${singular} finds ${plural}`);
-  }
-  for (const word of ['bus', 'gas', 'less']) {
-    assert.deepEqual(tokenize(word), [word]);
-  }
+  assert.deepEqual(tokenize('ties'), ['ties']);
+  assert.deepEqual(tokenize('dies'), ['dies']);
 });
 
 test('an "-es" plural gives the singular ending in s, x, z, ch, sh or o', () => {
@@ -83,4 +73,37 @@ test('a search finds the page written with the other form of the word', () => {
   assert.deepEqual(foundUrls(pages, 'caches'), ['/cache']);
   assert.deepEqual(foundUrls(pages, 'batches'), ['/batch']);
   assert.deepEqual(foundUrls(pages, 'price'), ['/prices']);
+});
+
+test('a word of two or three letters and its plural find each other', () => {
+  for (const [plural, singular] of [
+    ['fees', 'fee'], ['pets', 'pet'], ['bags', 'bag'], ['jobs', 'job'], ['days', 'day'], ['ties', 'tie'],
+    ['TVs', 'TV'], ['CVs', 'CV'], ['IDs', 'ID'],
+  ]) {
+    assert.deepEqual(foundUrls([['/page', `One ${singular} here.`]], plural), ['/page'], `${plural} finds ${singular}`);
+    assert.deepEqual(foundUrls([['/page', `Many ${plural} here.`]], singular), ['/page'], `${singular} finds ${plural}`);
+  }
+  assert.deepEqual(foundUrls([['/page', 'One fee, or many fees.']], 'fees'), ['/page'], 'a passage comes once');
+  assert.deepEqual(foundUrls([['/page', 'Mes lunettes, tes habits.']], 'mess'), [], 'a word ending in "ss" is no plural');
+});
+
+test('the passages of the other form of a short word come last, the best first', () => {
+  const french = [
+    ['/mai', 'En mai, la boutique ferme le 1er et le 8, les commandes partent le lendemain matin.'],
+    ['/horaires', 'Ouvert le samedi, mais fermé le dimanche.'],
+    ['/livraison', 'Offerte dès 50 euros, mais pas en Corse.'],
+    ['/retours', 'Les soldes sont repris, mais pas remboursés.'],
+    ['/cadeau', 'Valable un an, mais non remboursable.'],
+    ['/tables', 'Nos tables sont solides mais légères.'],
+  ].map(([url, text]) => ({ url, title: '', text }));
+  const index = buildIndex(french, '2026-01-01T00:00:00.000Z');
+  assert.equal(searchIndex(index, 'mai')[0].url, '/mai');
+  assert.equal(searchIndex(index, 'mais samedi')[0].url, '/horaires', 'the best passage comes first');
+  assert.equal(searchIndex(index, 'mai', 3).length, 3);
+  const fees = buildIndex([
+    { url: '/long', title: '', text: 'The desk is open every day of the week, and a fee may apply to some of the orders.' },
+    { url: '/refund', title: '', text: 'Ask for a refund at the desk.' }, { url: '/fee', title: 'Fee', text: 'The fee.' },
+  ], '2026-01-01T00:00:00.000Z');
+  assert.deepEqual(searchIndex(fees, 'refund fees').map((hit) => hit.url), ['/refund', '/fee', '/long']);
+  assert.ok(searchIndex(index, 'mais').every((hit) => hit.url !== '/mai'));
 });
